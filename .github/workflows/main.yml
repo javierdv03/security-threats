@@ -1,4 +1,4 @@
-name: Scan code with Snyk
+name: Scan with Snyk and archive if secure
 on: push
 jobs:
   security:
@@ -7,13 +7,20 @@ jobs:
       - uses: actions/checkout@master
       - name: Run Snyk to check for vulnerabilities
         uses: snyk/actions/node@master
-        continue-on-error: true # To make sure that SARIF upload gets called
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
           command: test
-          args: --sarif-file-output=snyk.sarif --all-projects
-      - name: Upload result to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v2
+          args: --severity-threshold=high --all-projects
+      - name: Archive source code (solo si Snyk no encontró fallos graves)
+        if: success()
+        uses: ihiroky/archive-action@v1
         with:
-          sarif_file: snyk.sarif
+          root_dir: .
+          file_path: secure-code.zip
+      - name: Upload ZIP artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: secure-code
+          path: secure-code.zip
